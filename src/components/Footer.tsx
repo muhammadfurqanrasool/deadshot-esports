@@ -2,8 +2,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { MapPin, Phone, Clock, Camera, Video, MessageSquare } from "lucide-react";
 import { WHATSAPP_NUMBER } from "@/data/arenaData";
-
+import { cacheLife } from "next/cache";
 export default function Footer() {
+
+async function CopyrightYear() {
+  "use cache";
+  cacheLife("max");
+  return <>{new Date().getFullYear()}</>;
+}
   return (
     <footer className="border-t border-zinc-800/90 bg-[#060608] text-zinc-400">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -133,7 +139,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-zinc-800/80 pt-6 text-xs text-zinc-500 sm:flex-row">
-          <p>© {new Date().getFullYear() || '2026'} Deadshot Esports Arena Karachi. All rights reserved.</p>
+          <p>© {CopyrightYear()} Deadshot Esports Arena Karachi. All rights reserved.</p>
           <p className="font-semibold tracking-widest text-zinc-400 uppercase">
             DHA PHASE 6 • LOCK.AIM.GAME
           </p>
