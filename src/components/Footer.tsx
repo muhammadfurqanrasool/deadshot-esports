@@ -133,7 +133,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-zinc-800/80 pt-6 text-xs text-zinc-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} Deadshot Esports Arena Karachi. All rights reserved.</p>
+          <p>© {new Date().getFullYear() || '2026'} Deadshot Esports Arena Karachi. All rights reserved.</p>
           <p className="font-semibold tracking-widest text-zinc-400 uppercase">
             DHA PHASE 6 • LOCK.AIM.GAME
           </p>
