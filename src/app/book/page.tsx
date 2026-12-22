@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   MapPin,
   Calculator,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { WHATSAPP_NUMBER } from "@/data/arenaData";
 
@@ -37,13 +39,16 @@ export default function BookArenaPage() {
   const [date, setDate] = useState("");
   const [timeSlot, setTimeSlot] = useState("18:00");
   const [notes, setNotes] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);
 
   const selectedZone = RATES[zone];
   const estimatedTotal = selectedZone.rate * stations * hours;
 
-  const buildWhatsAppLink = () => {
-    const message = `Hello Deadshot Esports Arena! I want to book a session:
+  const buildWhatsAppLink = (refId?: string | null) => {
+    const message = `Hello Deadshot Esports Arena! I want to book a session${refId ? ` (Ref: ${refId})` : ""}:
 • Name: ${name || "Gamer"}
 • Zone: ${selectedZone.label}
 • Location: ${selectedZone.location}
@@ -56,9 +61,48 @@ ${notes ? `• Notes: ${notes}` : ""}`;
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: name.trim(),
+          phone: phone.trim(),
+          zoneKey: zone,
+          tierName: selectedZone.label,
+          hourlyRate: selectedZone.rate,
+          venue: selectedZone.location,
+          stations: Number(stations),
+          durationHours: Number(hours),
+          preferredDate: date,
+          startTime: timeSlot,
+          specialRequests: notes.trim(),
+          estimatedTotal,
+          status: "pending",
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Could not submit your booking request.");
+      }
+
+      setBookingRef(data.id ?? data.booking?.id ?? "LOGGED");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while saving your reservation."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -82,16 +126,39 @@ ${notes ? `• Notes: ${notes}` : ""}`;
           onSubmit={handleSubmit}
           className="lg:col-span-2 space-y-6 rounded-xl border border-zinc-800 bg-[#111116] p-7"
         >
-          {submitted && (
+          {bookingRef && (
             <div className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-4 text-sm text-emerald-200">
               <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" />
-              <div>
-                <p className="font-bold">Reservation Request Logged!</p>
-                <p className="mt-1 text-emerald-300/90">
-                  Our DHA Phase 6 desk will confirm your station via SMS/WhatsApp shortly.
-                  Want instant confirmation? Click the green WhatsApp button on the right.
+              <div className="space-y-1">
+                <p className="font-bold">
+                  Reservation Request Logged{" "}
+                  <span className="font-mono text-emerald-300">({bookingRef})</span>
                 </p>
+                <p className="text-emerald-300/90">
+                  Your booking is now visible in the admin panel as{" "}
+                  <span className="font-semibold">Pending</span>. Our desk will confirm
+                  via SMS/WhatsApp shortly, or you can message us directly on the right.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBookingRef(null);
+                    setName("");
+                    setPhone("");
+                    setNotes("");
+                  }}
+                  className="pt-1 text-xs font-semibold text-emerald-300 underline hover:text-white"
+                >
+                  Book another station
+                </button>
               </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200">
+              <AlertCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
+              <p>{error}</p>
             </div>
           )}
 
@@ -156,7 +223,7 @@ ${notes ? `• Notes: ${notes}` : ""}`;
                 min={1}
                 max={15}
                 value={stations}
-                onChange={(e) => setStations(Number(e.target.value))}
+                onChange={(e) => setStations(Math.max(1, Number(e.target.value) || 1))}
                 className="w-full rounded-md border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white focus:border-[#e8192c] focus:outline-none"
               />
             </div>
@@ -170,7 +237,7 @@ ${notes ? `• Notes: ${notes}` : ""}`;
                 min={1}
                 max={12}
                 value={hours}
-                onChange={(e) => setHours(Number(e.target.value))}
+                onChange={(e) => setHours(Math.max(1, Number(e.target.value) || 1))}
                 className="w-full rounded-md border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white focus:border-[#e8192c] focus:outline-none"
               />
             </div>
@@ -219,10 +286,20 @@ ${notes ? `• Notes: ${notes}` : ""}`;
 
           <button
             type="submit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#e8192c] py-3.5 text-sm font-bold tracking-wider text-white uppercase transition hover:bg-[#c81425] glow-red"
+            disabled={submitting}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#e8192c] py-3.5 text-sm font-bold tracking-wider text-white uppercase transition hover:bg-[#c81425] disabled:opacity-60 glow-red"
           >
-            <Crosshair className="h-4 w-4" />
-            Submit Booking Request
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Submitting Request...
+              </>
+            ) : (
+              <>
+                <Crosshair className="h-4 w-4" />
+                Submit Booking Request
+              </>
+            )}
           </button>
         </form>
 
@@ -269,12 +346,12 @@ ${notes ? `• Notes: ${notes}` : ""}`;
             </div>
 
             <a
-              href={buildWhatsAppLink()}
+              href={buildWhatsAppLink(bookingRef)}
               target="_blank"
               rel="noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 py-3.5 text-sm font-bold tracking-wider text-white uppercase transition hover:bg-emerald-500"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 py-3.5 text-sm font-bold tracking-wider text-white uppercase transition hover:bg-emerald-500 px-2"
             >
-              <MessageCircle className="h-5 w-5 p-4" />
+              <MessageCircle className="h-5 w-5" />
               Book Instantly via WhatsApp
             </a>
             <p className="text-center text-xs text-zinc-500">
